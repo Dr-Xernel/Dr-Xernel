@@ -91,6 +91,7 @@ export const bcKey = s => String(s).replace(/^0+/, '');
 export function search(rows, q) {
   const digits = norm(q).replace(/\s/g, ''), qt = tokens(q);
   if (/^\d{8,14}$/.test(digits)) return { exact: rows.filter(r => r.bc && bcKey(r.bc) === bcKey(digits)), similar: [] };
+  if (/^\d{5,7}$/.test(digits)) return { exact: [], similar: rows.filter(r => r.bc?.includes(digits)).slice(0, 30) };
   if (!qt.length) return { exact: [], similar: [] };
   const exact = rows.filter(r => qt.every(t => r.tok.some(o => o.startsWith(t)))).map(r => [rank(q, r), r]).filter(x => x[0])
     .sort((a, b) => a[0] - b[0] || a[1].en.localeCompare(b[1].en)).map(x => x[1]);
@@ -98,6 +99,7 @@ export function search(rows, q) {
   if (exact.length >= 20 || qs.some(s => s.length < 3)) return { exact, similar: [] };
   const seen = new Set(exact);
   const similar = rows.filter(r => !seen.has(r) && qs.every(s => (r.sk ??= tokens(`${r.en} ${r.ar}`).map(skeleton)).some(x => x.startsWith(s)))).slice(0, 30);
+  if (!exact.length && !similar.length) return { exact, similar: fuzzy(rows, qt) };
   return { exact, similar };
 }
 export function packCount(r) {
@@ -212,3 +214,27 @@ export function letterOf(r, lang) {
   return /\p{L}/u.test(c) ? c : '#';
 }
 export const byName = lang => (a, b) => nameIn(a, lang).localeCompare(nameIn(b, lang), lang);
+
+// هل الفرق بين الكلمتين لا يتجاوز max (حذف أو إضافة أو تبديل حرف)
+export function near(a, b, max) {
+  let prev2, prev = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+    }
+    if (Math.min(...cur) > max) return false;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+function fuzzy(rows, qt) {
+  if (qt.some(t => t.length < 4 || /\d/.test(t))) return [];
+  const memo = qt.map(() => new Map());
+  const hit = (t, i, w) => { let v = memo[i].get(w); if (v === undefined) memo[i].set(w, v = near(t, w.slice(0, t.length), t.length > 6 ? 2 : 1) || near(t, w, 1)); return v; };
+  return rows.filter(r => qt.every((t, i) => r.tok.some(w => hit(t, i, w)))).slice(0, 30);
+}
+// بدائل علاجية: نفس تصنيف المصدر بمادة مختلفة تمامًا (ليست قابلة للاستبدال)
+export const therapeutic = (base, rows) => !base.cat || !base.ings.length ? [] : rows.filter(r => r.cat === base.cat && r.ings.length && !r.flag && sameRoute(base, r) && !r.ings.some(i => base.ings.includes(i)));
+export const csv = table => '\uFEFF' + table.map(row => row.map(v => { const s = String(v ?? ''); return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; }).join(',')).join('\r\n');

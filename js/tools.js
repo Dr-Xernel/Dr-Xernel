@@ -1,5 +1,5 @@
 // السلة والنواقص والنسخ الاحتياطي
-import { duplicates, linksCsv, money, parseLinks, today } from './core.js';
+import { csv, duplicates, linksCsv, money, parseLinks, today } from './core.js';
 import { entries, get, put } from './db.js';
 import { h } from './dom.js';
 const stored = async (k, empty = []) => (await get('user', k)) ?? empty;
@@ -17,17 +17,20 @@ export async function listPage(name, byId, rerender) {
   const title = h('h2', {}, NAMES[name]);
   if (!items.length) return [title, h('p', {}, 'القائمة فارغة. أضف من صفحة الدواء أو أثناء المسح.')];
   const change = (id, step) => async () => { await addTo(name, id, step); rerender(); };
-  const rows = items.map(({ r, qty }) => h('li', { className: 'card' }, h('a', { href: '#d/' + r.id }, r.ar || r.en), h('div', { className: 'row' },
+  const rows = items.map(({ r, qty }) => h('li', { className: 'card' }, h('a', { href: '#d/' + r.id }, r.ar || r.en), name === 'order' && h('a', { className: 'chip', href: '#a/' + r.id }, 'البدائل المتاحة'), h('div', { className: 'row' },
     h('button', { onclick: change(r.id, -1), ariaLabel: 'إنقاص' }, '−'), h('b', {}, qty), h('button', { onclick: change(r.id, 1), ariaLabel: 'زيادة' }, '+'),
     h('button', { onclick: change(r.id, -qty) }, 'حذف'), r.price && h('span', { className: 'price' }, money(r.price * qty)))));
   const text = [`${name === 'order' ? 'طلبية نواقص' : 'قائمة أدوية'} - ${today()}`, ...items.map(({ r, qty }, i) => `${i + 1}) ${r.ar || r.en} (${r.en}) × ${qty}`)].join('\n');
   const total = items.reduce((s, { r, qty }) => s + (r.price ?? 0) * qty, 0), unpriced = items.filter(x => !x.r.price).length;
-  return [title, name === 'cart' && [h('p', { className: 'price big' }, `الإجمالي ${money(total)}`), unpriced > 0 && h('p', { className: 'warn' }, `${unpriced} صنف بلا سعر ولم يدخل في الإجمالي.`),
+  return [title, exportBar(name, () => [['الاسم', 'English', 'الكمية', 'السعر'], ...items.map(({ r, qty }) => [r.ar, r.en, qty, r.price])]), name === 'cart' && [h('p', { className: 'price big' }, `الإجمالي ${money(total)}`), unpriced > 0 && h('p', { className: 'warn' }, `${unpriced} صنف بلا سعر ولم يدخل في الإجمالي.`),
     duplicates(items.map(x => x.r)).map(([i, names]) => h('p', { className: 'warn' }, `تنبيه: المادة ${i} مكررة في: ${names.join('، ')}`)), h('small', {}, 'التنبيه للمواد المتكررة فقط، ولا يشمل التداخلات الدوائية.')],
     h('ul', { className: 'cards' }, rows),
     h('a', { className: 'whatsapp', target: '_blank', rel: 'noopener noreferrer', href: 'https://wa.me/?text=' + encodeURIComponent(text) }, 'إرسال على واتساب'),
     h('button', { className: 'wide', onclick: async () => { await saveList(name, []); rerender(); } }, 'تفريغ القائمة')];
 }
+export const exportBar = (name, table) => h('div', { className: 'row export' },
+  h('button', { onclick: () => saveFile(`${name}-${today()}.csv`, csv(table()), 'text/csv;charset=utf-8') }, 'تصدير Excel'),
+  h('button', { onclick: () => print() }, 'طباعة / PDF'));
 function saveFile(name, text, type) {
   const a = h('a', { download: name, href: URL.createObjectURL(new Blob([text], { type })) });
   document.body.append(a); a.click(); a.remove();

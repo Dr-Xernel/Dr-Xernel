@@ -1,5 +1,5 @@
 // غيّر رقم النسخة عند أي تعديل في ملفات التطبيق
-const CACHE = 'xernel-shell-v26';
+const CACHE = 'xernel-shell-v27';
 const SHELL = ['./', 'index.html', 'css/main.css', 'js/app.js', 'js/db.js', 'js/core.js', 'js/dom.js', 'js/scan.js', 'js/tools.js', 'assets/brand/logo.webp', ...['search', 'cart', 'order', 'compare', 'more', 'theme', 'scan'].map(n => `assets/icon/${n}.webp`), 'js/views.js',
   ...['arabic', 'latin'].flatMap(n => [400, 700].map(w => `assets/fonts/${n}-${w}.woff2`)), 'manifest.webmanifest',
   ...['icon', 'maskable'].flatMap(n => [192, 512].map(s => `assets/icons/${n}-${s}.png`))];

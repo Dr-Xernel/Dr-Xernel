@@ -1,5 +1,5 @@
-import { addButton, backupSection, listPage } from './tools.js';
-import { applyPrices, byName, letterOf, closeness, sameRoute, bcKey, money, parseLinks, parsePrices, validGtin, byPrice, categoryAr, classify, hash, packCount, saving, search, unitPrice } from './core.js';
+import { exportBar, addButton, backupSection, listPage } from './tools.js';
+import { applyPrices, byName, letterOf, closeness, sameRoute, bcKey, money, parseLinks, parsePrices, validGtin, byPrice, categoryAr, classify, hash, packCount, saving, search, unitPrice, therapeutic } from './core.js';
 import { get, put, query, textFile } from './db.js';
 import { h } from './dom.js';
 export const list = async k => (await get('user', k)) ?? [];
@@ -112,13 +112,14 @@ async function alternativesPage(id) {
   return [h('h2', {}, 'البدائل بنفس المادة الفعالة'), cards([card(r, h('small', {}, 'الصنف الذي بحثت عنه'))]),
     h('p', {}, r.ings.map(i => h('span', { className: 'chip', dir: 'ltr' }, i))), h('p', { className: 'warn' }, DISCLAIMER), filtered(r, await catalog(), 'name')];
 }
+const table = rows => [['الاسم', 'English', 'المادة الفعالة', 'الشركة', 'السعر'], ...rows.map(r => [r.ar, r.en, r.ings.join(' + '), r.co, r.price])];
 const morePage = () => [h('h2', {}, 'المزيد'), h('a', { className: 'chip', href: '#fav' }, 'المحفوظات'), h('a', { className: 'chip', href: '#about' }, 'مصدر البيانات'), backupSection()];
 async function home(q, { onRecent }) {
   if (q.trim()) {
     if (/^\d{8,14}$/.test(q.trim())) return byCode(q.trim());
     const { exact, similar } = search(await catalog(), q);
     const none = 'لا توجد نتيجة مطابقة تمامًا.';
-    return [h('p', {}, exact.length ? `${exact.length} نتيجة` : none), paged(exact),
+    return [h('p', {}, exact.length ? `${exact.length} نتيجة` : none), exact.length > 0 && exportBar('search', () => table(exact)), paged(exact),
       similar.length > 0 && [h('h2', {}, 'أسماء متشابهة'), h('p', { className: 'warn' }, 'ليست مطابقة لما كتبت. تحقق من الاسم جيدًا، فالأدوية المتشابهة قد تختلف تمامًا.'), paged(similar)]];
   }
   const recent = await list('recent');
@@ -143,27 +144,46 @@ const DISCLAIMER = '⚠ للمقارنة فقط، وليست قابلة للاس
 const MARKS = { same: ['✓', 'متطابق'], diff: ['≠', 'مختلف'], unknown: ['؟', 'غير معروف'] };
 const checkBadges = checks => h('div', { className: 'checks' }, checks.map(({ label, state, y }) =>
   h('span', { className: `chk ${state}`, title: `${label}: ${MARKS[state][1]}` }, `${MARKS[state][0]} ${label}${state === 'diff' && y ? `: ${y}` : ''}`)));
-const LEVELS = { strong: 'تطابق قوي (حسب المستخرج من الاسم)', partial: 'تطابق جزئي', related: 'منتجات ذات صلة، وليست بدائل مباشرة' };
+const LEVELS = { strong: 'تطابق مباشر (حسب المستخرج من الاسم)', partial: 'نفس المادة الفعالة', related: 'منتجات ذات صلة، وليست بدائل مباشرة' };
 const section = (title, ...kids) => h('section', {}, h('h3', {}, title), ...kids);
 function alternative(base, level) {
   return ([r, c]) => {
     const pct = level === 'strong' && saving(base, r), unit = unitPrice(r);
-    return card(r, h('div', { className: 'extra' }, level !== 'related' && h('span', { className: `chk ${level === 'strong' ? 'same' : 'unknown'}` }, level === 'strong' ? 'تطابق قوي' : 'تطابق جزئي'), pct && h('span', { className: 'ok' }, `أوفر ${pct}% للوحدة`), unit && h('small', {}, `الوحدة ${money(unit)}`),
+    return card(r, h('div', { className: 'extra' }, level !== 'related' && h('span', { className: `chk ${level === 'strong' ? 'same' : 'unknown'}` }, level === 'strong' ? 'تطابق مباشر' : 'نفس المادة'), pct && h('span', { className: 'ok' }, `أوفر ${pct}% للوحدة`), unit && h('small', {}, `الوحدة ${money(unit)}`),
       c.checks ? checkBadges(c.checks) : h('small', {}, c.why.join(' ')), h('a', { className: 'chip', href: `#x/${base.id}/${r.id}` }, 'قارن')));
   };
 }
 function alternatives(r, rows) {
   const found = rows.map(x => [x, classify(r, x)]).filter(x => x[1]).sort((a, b) => closeness(r, b[0]) - closeness(r, a[0]) || byPrice(a[0], b[0]));
-  return Object.entries(LEVELS).map(([level, title]) => {
+  const cheaper = found.filter(([x, c]) => c.level === 'strong' && saving(r, x));
+  const other = therapeutic(r, rows).sort(byPrice);
+  const economic = cheaper.length > 0 && h('details', {}, h('summary', {}, `بدائل اقتصادية: ${cheaper.length}`), ...paged(cheaper.sort((a, b) => byPrice(a[0], b[0])), ([x]) => card(x, h('div', { className: 'extra' }, h('span', { className: 'ok' }, `أقل ${money(unitPrice(r) - unitPrice(x))} للوحدة (${saving(r, x)}%)`)))));
+  const treat = other.length > 0 && h('details', {}, h('summary', {}, `بدائل علاجية (مادة مختلفة): ${other.length}`), h('p', { className: 'warn' }, 'ليست قابلة للاستبدال. نفس تصنيف المصدر فقط، وتحتاج قرار صيدلي أو طبيب.'), ...paged(other));
+  const levels = Object.entries(LEVELS).map(([level, title]) => {
     const g = found.filter(x => x[1].level === level);
     if (!g.length) return false;
     const row = alternative(r, level);
     return h('details', { open: level !== 'related' }, h('summary', {}, `${title}: ${g.length}`), ...paged(g, row));
   });
+  return [...levels, economic, treat];
+}
+function graph(base, rows) {
+  const near = rows.map(x => [x, classify(base, x)]).filter(x => x[1] && x[1].level !== 'related')
+    .sort((a, b) => closeness(base, b[0]) - closeness(base, a[0])).slice(0, 8);
+  if (!near.length) return false;
+  const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+  const short = s => s.length > 16 ? s.slice(0, 15) + '…' : s;
+  const nodes = near.map(([x], i) => {
+    const t = i / near.length * 2 * Math.PI, px = 180 + 125 * Math.cos(t), py = 160 + 130 * Math.sin(t);
+    const shared = ['مادة', base.strength && x.strength === base.strength && 'تركيز', base.form && x.form === base.form && 'شكل', base.co && x.co === base.co && 'شركة'].filter(Boolean).join('+');
+    return [svg('line', { x1: 180, y1: 160, x2: px, y2: py }), svg('a', { href: '#d/' + x.id }, svg('circle', { cx: px, cy: py, r: 7 }), svg('text', { x: px, y: py - 11 }, short(x.en)), svg('text', { x: px, y: py + 20 }, shared))];
+  });
+  return h('details', {}, h('summary', {}, 'شبكة العلاقات'), svg('svg', { viewBox: '0 0 360 320', class: 'graph' }, ...nodes.map(n => n[0]), ...nodes.map(n => n[1]), svg('circle', { cx: 180, cy: 160, r: 11 }), svg('text', { x: 180, y: 185 }, short(base.en))));
 }
 async function details(id, { rerender }) {
   const r = await byId(id);
   if (!r) return [h('p', {}, 'هذا المنتج غير موجود في البيانات الحالية.')];
+  await put('user', 'last', r.id);
   const rows = await catalog(), favs = await list('fav');
   const link = await linking(r, rerender);
   const fav = favs.includes(r.id), cat = categoryAr(r.cat), unit = unitPrice(r), note = h('small', { role: 'status' });
@@ -186,6 +206,7 @@ async function details(id, { rerender }) {
       .filter(f => f[1]).map(([k, v]) => [h('dt', {}, k), h('dd', { dir: 'auto' }, v)])), h('a', { className: 'chip', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(`${r.ar} ${r.en}`) }, 'صور العلبة على Google')),
     h('p', { className: 'warn' }, DISCLAIMER),
     section('البدائل', filtered(r, rows)),
+    graph(r, rows),
     h('div', { className: 'actions' }, h('button', { onclick: async () => { await put('user', 'fav', fav ? favs.filter(x => x !== r.id) : [r.id, ...favs]); rerender(); } }, fav ? '★ مفضلة' : '☆ مفضلة'),
       h('button', { onclick: compare }, 'مقارنة'), addButton('cart', r.id), addButton('order', r.id))];
 }
@@ -198,7 +219,7 @@ async function compare(args) {
     ['التركيز', r => r.strength], ['الشكل', r => r.form], ['الطريق', r => r.route], ['التحرر', r => r.release], ['التصنيف', r => categoryAr(r.cat)], ['الشركة', r => r.co]];
   return [h('h2', {}, 'المقارنة'), h('p', { className: 'tag' }, verdict ? LEVELS[verdict.level] : 'لا توجد صلة بديلة مثبتة بينهما'),
     h('table', {}, fields.map(([k, f]) => { const x = f(a) || 'غير معروف', y = f(b) || 'غير معروف'; return h('tr', { className: x === y ? '' : 'diff' }, h('th', {}, k), h('td', { dir: 'auto' }, x), h('td', { dir: 'auto' }, y)); })),
-    h('p', { className: 'warn' }, DISCLAIMER), h('button', { className: 'wide', onclick: async () => { await put('user', 'cmp', []); location.hash = ''; } }, 'مسح المقارنة')];
+    h('p', { className: 'warn' }, DISCLAIMER), exportBar('compare', () => [['البند', a.en, b.en], ...fields.map(([k, f]) => [k, f(a), f(b)])]), h('button', { className: 'wide', onclick: async () => { await put('user', 'cmp', []); location.hash = ''; } }, 'مسح المقارنة')];
 }
 async function saved(_, { rerender, onRecent }) {
   const rows = (await Promise.all((await list('fav')).map(byId))).filter(Boolean);
@@ -206,6 +227,11 @@ async function saved(_, { rerender, onRecent }) {
     (await list('recent')).map(t => h('button', { className: 'chip', onclick: () => onRecent(t) }, t)),
     h('button', { className: 'wide', onclick: async () => { await put('user', 'recent', []); rerender(); } }, 'مسح السجل')];
 }
+const altPage = async () => {
+  const r = await byId((await get('user', 'last')) ?? 0);
+  return [h('h2', {}, 'البدائل'), h('p', { className: 'hint' }, 'ابحث عن دواء وافتح صفحته لعرض بدائله.'), r && cards([card(r)]), h('a', { className: 'chip', href: '#x' }, 'المقارنة')];
+};
+const listsPage = () => [h('h2', {}, 'القوائم'), ...[['#fav', 'المحفوظات'], ['#l/cart', 'السلة'], ['#x', 'المقارنة'], ['#m', 'النسخ الاحتياطي والمزيد']].map(([href, t]) => h('a', { className: 'chip', href }, t))];
 async function about() {
   const m = (await get('meta', 'active'))?.manifest;
   return [h('h2', {}, 'مصدر البيانات'), h('p', {}, 'Egyptian Drug Database (eg-drugs) — Mahmoud Mohamed، رخصة CC BY 4.0، مع تعديلات تطبيع. البيانات غير موثقة من هيئة الدواء المصرية.'),
@@ -214,5 +240,5 @@ async function about() {
 }
 export const route = (name, args, q, app) => ({
   d: () => details(args[0], app), c: () => category(args[0]), i: () => ingredient(args[0]), x: () => compare(args),
-  fav: () => saved(null, app), about, m: morePage, a: () => alternativesPage(args[0]), l: () => listPage(args[0] === 'order' ? 'order' : 'cart', byId, app.rerender) })[name]?.() ?? home(q, app);
+  alt: altPage, lists: listsPage, fav: () => saved(null, app), about, m: morePage, a: () => alternativesPage(args[0]), l: () => listPage(args[0] === 'order' ? 'order' : 'cart', byId, app.rerender) })[name]?.() ?? home(q, app);
 export { catalog };

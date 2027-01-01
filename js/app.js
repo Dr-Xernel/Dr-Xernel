@@ -32,6 +32,7 @@ async function suggest() {
   }
   $('#sug').replaceChildren(...[...names].map(value => h('option', { value })));
 }
+$('#find').onclick = () => { scrollTo(0, 0); input.focus(); input.select(); };
 input.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { go(); suggest(); }, 250); };
 input.onchange = async () => { const q = input.value.trim(); if (q && !/^\d{8,14}$/.test(q)) await put('user', 'recent', [q, ...(await list('recent')).filter(x => x !== q)].slice(0, 10)); };
 // قراءة واحدة تفتح الدواء مباشرة؛ أكثر من نتيجة أو لا شيء تظهر في البحث
@@ -91,10 +92,10 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => asked && location.reload());
 }
 async function badges() {
-  for (const name of ['cart', 'order']) {
-    const link = $(`nav a[href="#l/${name}"]`), n = ((await get('user', name)) ?? []).reduce((s, x) => s + x.qty, 0);
+  for (const [name, href] of [['cart', '#lists'], ['order', '#l/order']]) {
+    const link = $(`nav a[href="${href}"]`), n = ((await get('user', name)) ?? []).reduce((s, x) => s + x.qty, 0);
     link.dataset.count = n > 99 ? '99+' : n || '';
-    link.setAttribute('aria-label', n ? `${link.title} (${n})` : link.title);
+    link.setAttribute('aria-label', n ? `${link.textContent} (${n})` : link.textContent);
   }
 }
 new ResizeObserver(([entry]) => root.style.setProperty('--header', `${entry.target.offsetHeight}px`)).observe($('header'));
