@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dr. Xernel</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1d45" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="stylesheet" href="css/main.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+<div class="bar"><a href="#" class="brand"><img src="assets/brand/logo.webp" alt=""><span><b dir="ltr">Dr. <em>Xernel</em></b><small>دليل صيدلية د.حسين النوبي</small></span></a><button id="install" hidden>تثبيت</button><button id="update" hidden>تحديث</button><button id="theme" class="round" aria-label="تغيير المظهر" title="تغيير المظهر"><i class="i-theme" aria-hidden="true"></i></button></div>
+<div class="search"><i class="i-search" aria-hidden="true"></i><input id="q" type="search" list="sug" autocomplete="off" placeholder="اسم الدواء أو الباركود" aria-label="بحث عن دواء"><button id="scan" class="round" aria-label="مسح الباركود" title="مسح الباركود"><i class="i-scan" aria-hidden="true"></i></button></div>
+<datalist id="sug"></datalist>
+</header>
+<p id="net" role="status" hidden>غير متصل بالإنترنت</p>
+<p id="status" role="status"></p>
+<main id="view"></main>
+<nav><a href="#" aria-label="بحث" title="بحث"><i class="i-search" aria-hidden="true"></i></a><a href="#l/cart" aria-label="السلة" title="السلة"><i class="i-cart" aria-hidden="true"></i></a><a href="#l/order" aria-label="النواقص" title="النواقص"><i class="i-order" aria-hidden="true"></i></a><a href="#x" aria-label="المقارنة" title="المقارنة"><i class="i-compare" aria-hidden="true"></i></a><a href="#m" aria-label="المزيد" title="المزيد"><i class="i-more" aria-hidden="true"></i></a></nav>
+</body>
+</html>

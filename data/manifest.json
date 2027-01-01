@@ -1,0 +1,11 @@
+{
+ "version": "ef11a39f151f",
+ "sha256": "ef11a39f151f4f5f052de2b7bdba85cac97bf58cedb1a42b5b90ab6d4238efcc",
+ "count": 30288,
+ "source_name": "eg-drugs",
+ "source_url": "https://github.com/mahmoudfalous/eg-drugs",
+ "source_revision": "64660b26950a13289d43107a42e4b075bbb73be5",
+ "license": "CC BY 4.0",
+ "imported_at": "2026-12-28T21:43:57.829Z",
+ "verification_status": "unverified"
+}
